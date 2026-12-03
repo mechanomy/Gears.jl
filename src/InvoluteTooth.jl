@@ -173,7 +173,206 @@ module InvoluteTooth # this submodule provides functions for drawing gear involu
     @test isapprox( ys[1], Meter(.00201), atol=1e-4 )
     @test isapprox( ys[2], Meter(.00207), atol=1e-4 ) 
     @test isapprox( ys[3], Meter(.00214), atol=1e-4 ) 
-    @test isapprox( last(ys), Meter(.00201), atol=1e-4 ) 
+    @test isapprox( last(ys), Meter(.00201), atol=1e-4 )
+  end
+
+  """
+    $TYPEDSIGNATURES
+
+    The values of the `length(knots)-degree-1` B-spline basis functions of `degree` over the full
+    knot vector `knots` at parameter `u` (Cox-de Boor).
+  """
+  function bSplineBasis(knots::AbstractVector{<:Real}, degree::Int, u::Real)
+    nKnots = length(knots)
+    span = u >= knots[end] ? findlast(i -> knots[i] < knots[i+1], 1:nKnots-1) : findlast(i -> knots[i] <= u, 1:nKnots-1)
+    basis = zeros(nKnots-1)
+    basis[span] = 1.0
+    for p in 1:degree
+      for i in 1:nKnots-1-p # ascending, so basis[i+1] still holds the degree p-1 value
+        a = knots[i+p] == knots[i] ? 0.0 : (u - knots[i]) / (knots[i+p] - knots[i]) * basis[i]
+        b = knots[i+p+1] == knots[i+1] ? 0.0 : (knots[i+p+1] - u) / (knots[i+p+1] - knots[i+1]) * basis[i+1]
+        basis[i] = a + b
+      end
+    end
+    return basis[1:nKnots-degree-1]
+  end
+
+  """
+    $TYPEDSIGNATURES
+
+    The clamped, uniform knot vector of a B-spline of `degree` with `nPoles` poles: it starts at
+    the first pole and ends at the last.
+  """
+  clampedKnots(nPoles::Int, degree::Int) = vcat(zeros(degree+1), [i/(nPoles-degree) for i in 1:nPoles-degree-1], ones(degree+1))
+
+  """
+    $TYPEDSIGNATURES
+
+    Least-squares fit of a clamped, uniform B-spline of `degree` to `points` (`(x, y)` floats),
+    passing through the first and last points exactly. Poles are added until no point lies
+    farther than `tolerance` from the curve at its chord-length parameter, up to `maxPoles`.
+    Returns `(poles, knots, deviation)`, `deviation` the largest such distance.
+  """
+  function fitBSpline(points::AbstractVector{<:NTuple{2,Real}}; degree::Int=3, tolerance::Real, maxPoles::Int=50)
+    q = [points[k][j] for k in eachindex(points), j in 1:2]
+    chords = [0; cumsum([hypot((q[k+1,:] .- q[k,:])...) for k in 1:size(q,1)-1])]
+    us = chords ./ chords[end]
+    for nPoles in degree+1:maxPoles
+      knots = clampedKnots(nPoles, degree)
+      basis = reduce(vcat, (bSplineBasis(knots, degree, u)' for u in us))
+      poles = zeros(nPoles, 2)
+      poles[1,:] = q[1,:]
+      poles[end,:] = q[end,:]
+      rhs = q .- basis[:,1] * poles[1:1,:] .- basis[:,end] * poles[end:end,:]
+      poles[2:end-1,:] = basis[:,2:end-1] \ rhs
+      deviation = maximum(hypot((basis*poles .- q)[k,:]...) for k in axes(q,1))
+      if deviation <= tolerance || nPoles == maxPoles
+        deviation <= tolerance || @warn "fitBSpline: $maxPoles poles leave a deviation of $deviation, above the tolerance $tolerance"
+        return ([(poles[k,1], poles[k,2]) for k in 1:nPoles], knots, deviation)
+      end
+    end
+  end
+  @testitem "fitBSpline" begin
+    # a quarter circle, which a cubic B-spline can only approximate
+    ths = LinRange(0, π/2, 200)
+    pts = [(cos(t), sin(t)) for t in ths]
+    (poles, knots, deviation) = Gears.InvoluteTooth.fitBSpline(pts, tolerance=1e-6)
+    @test deviation <= 1e-6
+    @test poles[1] == pts[1] && poles[end] == pts[end]
+    @test length(knots) == length(poles) + 3 + 1
+    curve = [Gears.InvoluteTooth.evalBSpline(poles, knots, 3, u) for u in LinRange(0, 1, 1000)] # between the fitted points too
+    @test all(p -> abs(hypot(p...) - 1) <= 1e-6, curve)
+  end
+
+  """
+    $TYPEDSIGNATURES
+
+    The point at parameter `u` of the B-spline of `degree` with `poles` (`(x, y)` floats) and full
+    knot vector `knots`.
+  """
+  function evalBSpline(poles::AbstractVector{<:NTuple{2,Real}}, knots::AbstractVector{<:Real}, degree::Int, u::Real)
+    basis = bSplineBasis(knots, degree, u)
+    return (sum(basis .* first.(poles)), sum(basis .* last.(poles)))
+  end
+
+  """
+    $TYPEDSIGNATURES
+
+    The front flank (the involute at the smaller angle) of tooth 0 of gear `g`, centered on +x:
+    the angle `al` where its involute leaves the base circle and the involute angles `thStart` and
+    `thOutside` where the flank starts, at the root or base circle, whichever is larger, and ends,
+    at the outside circle.
+  """
+  function frontFlank(g::AbstractGear)
+    psi = Radian(acos(toBaseFloat(g.base.measure)/toBaseFloat(g.pitch.measure)))
+    vpsi = Radian(tan(psi)) - psi
+    gm = Radian(0)
+    al = gm - toothAngularWidthAtPitchDiameter(g) - vpsi
+    thStart = g.root.measure > g.base.measure ? findInvoluteAngleAtRadius(bd=g.base, gm=gm, al=al, rDesired=g.root.measure/2) : al
+    thOutside = findInvoluteAngleAtRadius(bd=g.base, gm=gm, al=al, rDesired=g.outside.measure/2)
+    return (al=al, thStart=thStart, thOutside=thOutside)
+  end
+
+  """
+    $TYPEDSIGNATURES
+
+    Returns the closed outline of gear `g`'s teeth as edges for ImagoForm's `sketchPath()`, in
+    order, each edge starting where the one before ends, the points `(x, y)` lengths in the unit
+    of `g.pitch`:
+      * a flank is a cubic B-spline `(poles = …, degree = 3, knots = …)` fit to the involute, its
+        poles within `tolerance` of it (`nSamples` points along the involute are fit),
+      * a tip or root land is an exact arc `(start, through, end)` on the outside or root circle,
+      * where the root circle is inside the base circle, a radial line `(start, end)` joins the
+        flank's start on the base circle to the root circle (no fillet or undercut is modeled).
+
+    The outline starts at the root of tooth 0's front flank, tooth 0 centered on +x, and runs
+    counterclockwise: front flank up, tip arc, back flank down, root arc to the next tooth.
+    The fit is numerical, the exact conversion of an involute to a B-spline is not derived.
+
+    ```julia
+      using Gears, UnitTypes, ImagoForm
+      g = GearANSI(PitchDiameter(Inch(2.9167)), 70, Degree(20))
+      s = sketch("XY")
+      sketchPath(s, Gears.InvoluteTooth.toothProfileEdges(g), "lK")
+    ```
+  """
+  function toothProfileEdges(g::AbstractGear; tolerance::AbstractLength=g.pitch.measure/1e5, nSamples::Int=100)
+    unit = typeof(g.pitch.measure)
+    asLength(p) = (convert(unit, Meter(p[1])), convert(unit, Meter(p[2])))
+    polar(r, a) = (r*cos(a), r*sin(a))
+    rotate(p, a) = (p[1]*cos(a) - p[2]*sin(a), p[1]*sin(a) + p[2]*cos(a))
+    angleOf(p) = atan(p[2], p[1])
+    arcEdge(r, a0, a1) = (asLength(polar(r, a0)), asLength(polar(r, (a0+a1)/2)), asLength(polar(r, a1)))
+    splineEdge(poles, knots) = (poles=asLength.(poles), degree=3, knots=knots)
+
+    # every tooth is tooth 0's front flank, rotated, and its mirror about the tooth's centerline
+    (al, thStart, thOutside) = frontFlank(g)
+    ths = LinRange(convert(Radian, thStart).value, convert(Radian, thOutside).value, nSamples)
+    points = [(toBaseFloat(ix(g.base, al, Radian(th))), toBaseFloat(iy(g.base, al, Radian(th)))) for th in ths]
+    (poles, knots, _) = fitBSpline(points, degree=3, tolerance=toBaseFloat(tolerance))
+    mirrored = reverse([(p[1], -p[2]) for p in poles]) # back flank, outside to root
+
+    rRoot = toBaseFloat(g.root.measure)/2
+    rOutside = toBaseFloat(g.outside.measure)/2
+    radial = rRoot < toBaseFloat(g.base.measure)/2
+    aStart = angleOf(poles[1]) # < 0, the flank's start
+    aOutside = angleOf(poles[end])
+    pitchAngle = 2π/g.nTeeth
+
+    edges = Any[]
+    for i in 0:g.nTeeth-1
+      gm = pitchAngle*i
+      radial && push!(edges, (asLength(polar(rRoot, gm+aStart)), asLength(rotate(poles[1], gm))))
+      push!(edges, splineEdge([rotate(p, gm) for p in poles], knots))
+      aOutside < 0 && push!(edges, arcEdge(rOutside, gm+aOutside, gm-aOutside))
+      push!(edges, splineEdge([rotate(p, gm) for p in mirrored], knots))
+      radial && push!(edges, (asLength(rotate(mirrored[end], gm)), asLength(polar(rRoot, gm-aStart))))
+      gm-aStart < gm+pitchAngle+aStart && push!(edges, arcEdge(rRoot, gm-aStart, gm+pitchAngle+aStart))
+    end
+
+    # the last edge ends where the first starts; make the closing point identical
+    start = edges[1] isa NamedTuple ? edges[1].poles[1] : edges[1][1]
+    closing = edges[end]
+    if closing isa NamedTuple
+      edges[end] = (poles=[closing.poles[1:end-1]; [start]], degree=closing.degree, knots=closing.knots)
+    else
+      edges[end] = (closing[1:end-1]..., start)
+    end
+    return edges
+  end
+  @testitem "toothProfileEdges" begin
+    using UnitTypes
+    endPoints(e) = e isa NamedTuple ? (e.poles[1], e.poles[end]) : (e[1], e[end])
+    near(p, q) = isapprox(p[1], q[1], atol=1e-9) && isapprox(p[2], q[2], atol=1e-9)
+
+    for (g, perTooth) in ((GearANSI(PitchDiameter(Inch(2.9167)), 70, Degree(20)), 4), # root circle outside the base circle
+                          (GearANSI(PitchDiameter(Inch(0.75)), 18, Degree(20)), 6))   # root circle inside: radial lines
+      tolerance = g.pitch.measure/1e5
+      es = Gears.InvoluteTooth.toothProfileEdges(g, tolerance=tolerance)
+      @test length(es) == g.nTeeth*perTooth
+      @test count(e -> e isa NamedTuple, es) == 2*g.nTeeth
+      @test endPoints(es[1])[1] isa NTuple{2,Inch}
+      @test all(i -> near(endPoints(es[i])[2], endPoints(es[mod1(i+1, length(es))])[1]), eachindex(es)) # joined and closed
+      @test endPoints(es[end])[2] === endPoints(es[1])[1]
+      for e in es
+        e isa NamedTuple && @test length(e.knots) == length(e.poles) + e.degree + 1
+      end
+
+      # the flanks lie on the involute: at radius r the front flank of tooth 0 is at polar angle al + t - atan(t), t = sqrt((r/rb)^2-1)
+      front = es[findfirst(e -> e isa NamedTuple, es)]
+      poles = [(toBaseFloat(p[1]), toBaseFloat(p[2])) for p in front.poles]
+      al = convert(Radian, Gears.InvoluteTooth.frontFlank(g).al).value
+      rb = toBaseFloat(g.base.measure)/2
+      tol = toBaseFloat(tolerance)
+      errors = map(LinRange(0, 1, 2000)) do u
+        p = Gears.InvoluteTooth.evalBSpline(poles, front.knots, front.degree, u)
+        r = hypot(p...)
+        t = sqrt(max((r/rb)^2 - 1, 0))
+        r*abs(atan(p[2], p[1]) - (al + t - atan(t)))
+      end
+      @test maximum(errors) <= 2*tol # the angular error is along the circle, not normal to the flank
+      @test isapprox(hypot(poles[end]...), toBaseFloat(g.outside.measure)/2, atol=1e-12)
+    end
   end
 
   """
