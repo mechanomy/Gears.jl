@@ -1,12 +1,11 @@
 using Documenter
 using DocumenterTools
-using DocStringExtensions
-push!(LOAD_PATH, "../src/")
 using Gears
 
 @show pkgPath = joinpath(dirname(pathof(Gears)), "..") # this includes Gears/src, so ..
 makedocs(
   sitename="Gears.jl",
+  format=Documenter.HTML(edit_link="main"),
   modules=[Gears],
   root = joinpath(pkgPath, "docs"),
   source = "src",

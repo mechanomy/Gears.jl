@@ -38,13 +38,10 @@ Standing instructions for all Claude work, please ask to waive these directives:
 - Put new tests in a `@testitem` next to the function, not in `test/`. Each test item runs in
   its own module, so it needs its own `using Gears, UnitTypes` (and `using GLMakie` for plot
   tests).
-- Current state (2026-12-02): Gears targets UnitTypes 4 (`[compat] UnitTypes = "4"`), which is not
-  yet registered. All 49 tests pass against the local `../UnitTypes.jl` (the 4.0 draft) with its
-  version set to 4.0.0.
-  - `Manifest.toml` and `docs/Manifest.toml` are git-ignored and untracked. Until UnitTypes 4.0.0
-    is released, develop it locally: `julia --project -e 'using Pkg; Pkg.develop(path="../UnitTypes.jl")'`.
-    That fails to resolve until the checkout's `Project.toml` says `version = "4.0.0"`. Once 4.0
-    is registered, run `Pkg.free("UnitTypes")` to resolve it from the registry.
+- Current state (2026-12-03): Gears uses the registered UnitTypes 4.0.0 (`[compat] UnitTypes = "4"`,
+  no `[sources]` override). All tests pass (243 assertions).
+  - `Manifest.toml` and `docs/Manifest.toml` are git-ignored and untracked. To try unreleased
+    UnitTypes changes, `Pkg.develop(path="../UnitTypes.jl")` temporarily, then `Pkg.free("UnitTypes")`.
   - Gears defines its own inverse length (PerMeter, PerInch), which UnitTypes lacks, and calls
     `@registerMeasures` from `GearDimensions.__init__` so they survive precompilation (see
     UnitTypes' `readme.md`, "Defining measures in another package").

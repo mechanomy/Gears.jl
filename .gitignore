@@ -67,3 +67,6 @@ temp
 ~$*.slddrw
 
 Manifest.toml
+
+# Documenter output, built and deployed by CI
+docs/build/

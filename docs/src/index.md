@@ -11,15 +11,15 @@ As these encompass a lot of terrain, the aim is not to be comprehensive but imme
 
 [Repo](https://github.com/mechanomy/Gears.jl)
 
-![](./gear.png)
+![](assets/gear.png)
 
 ## Examples
 
 ### Plot a gear profile
 ```julia
-using UnitTypes
+using Gears, UnitTypes
 using GLMakie
-g = GearANSI( PitchDiameter(Inch(2.9167)), 70, Degree(20) ) 
+g = GearANSI(PitchDiameter(Inch(2.9167)), 70, Degree(20))
 fig = Gears.InvoluteTooth.plotInvoluteConstruction(g)
 fig = Gears.InvoluteTooth.plotGearTeeth(g, fig)
 display(fig)
@@ -27,18 +27,18 @@ display(fig)
 
 ### Write gear profile points to a file
 ```julia
-using UnitTypes
-g = GearANSI( PitchDiameter(Inch(2.9167)), 70, Degree(20) ) 
-Gears.InvoluteTooth.writeToothProfilePoints(g, fileName= "testProfilePoints.txt") 
+using Gears, UnitTypes
+g = GearANSI(PitchDiameter(Inch(2.9167)), 70, Degree(20))
+Gears.InvoluteTooth.writeToothProfilePoints(g, fileName="testProfilePoints.txt")
 ```
 
 ## Functions
 
 ```@meta
-CurrentModule=UnitTypes
+CurrentModule = Gears
 ```
 
 ```@autodocs
-Modules=[UnitTypes]
+Modules = [Gears, Gears.GearDimensions, Gears.InvoluteTooth]
 ```
 
