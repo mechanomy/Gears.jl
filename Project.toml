@@ -1,7 +1,7 @@
 name = "Gears"
 uuid = "f372c833-81d1-4898-883d-78d2330945b5"
-authors = ["Mechanomy LLC"]
 version = "0.1.0"
+authors = ["Mechanomy LLC"]
 
 [deps]
 CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
@@ -16,16 +16,17 @@ TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 UnitTypes = "b0895f2b-ad30-48b9-9e38-efbd1231cd91"
 
 [compat]
-julia = "1"
-CSV = "0.10"
-DocStringExtensions = "0.9"
+CSV = "0.10, 1"
+DocStringExtensions = "0.9, 0.10"
+GLMakie = "0.13"
 LaTeXStrings = "1.3"
-Reexport = "1.2"
-Roots = "2.0"
-TestItemRunner = "0.2"
-TestItems = "0.1"
-UnitTypes = "0.0"
 Printf = "1"
+Reexport = "1.2"
+Roots = "2, 3"
+TestItemRunner = "1"
+TestItems = "1"
+UnitTypes = "4"
+julia = "1"
 
 [extras]
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"

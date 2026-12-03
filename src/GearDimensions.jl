@@ -7,6 +7,7 @@ module GearDimensions
 
   using TestItems
   using UnitTypes
+  using DocStringExtensions
 
   @makeDimension PitchDiameter Inch # diameter of the pitch circle
 
@@ -15,13 +16,13 @@ module GearDimensions
     @test isapprox(PitchDiameter(MilliMeter(86.36)), PitchDiameter(Inch(3.4)), atol=1e-3 )
   end
 
-  @makeBaseMeasure InverseLength PerMeter "m^-1"  #inverse length not part of UnitTypes yet
-  # @makeDerivedMeasure PerInch "in^-1" 1/0.0254 PerMeter # 39.3700 in/meter
-  @deriveMeasure PerMeter(1/0.0254) = PerInch(1) "in^-1"
-  Base.:/(x::T, y::U) where {T<:Real, U<:AbstractLength} = PerInch(x / convert(Inch, y).value )
-  Base.:/(x::T, y::U) where {T<:Real, U<:AbstractInverseLength} = Inch(x / convert(PerInch, y).value )
+  @makeBaseMeasure InverseLength PerMeter "m^-1" # inverse length is not part of UnitTypes
+  @relateMeasures 1/Meter = PerMeter # defines Real/AbstractLength -> PerMeter and Real/AbstractInverseLength -> Meter
+  @makeMeasure 1/0.0254 PerMeter = 1 PerInch "in^-1" # 39.37 per meter = 1 per inch
 
-  Base.round(x::T, r::RoundingMode=RoundNearest; digits::Integer=0, base=10) where T<:AbstractMeasure = T( round(x.value, r, digits=digits, base=base) )
+  function __init__()
+    @registerMeasures # replay the PerMeter and PerInch registrations, which are not kept in the precompile cache
+  end
   @testitem "PerInch" begin
     using UnitTypes
     @test PerMeter(2).value ≈ 2
@@ -39,11 +40,20 @@ module GearDimensions
 
     The number of teeth per inch of pitch diameter, larger DP is smaller teeth; dp is not a pitch in the same sense as basePitch.
   """
-  DiametralPitch(nTeeth::Int, pd::PitchDiameter) = DiametralPitch( round(nTeeth / convert(Inch, pd.measure))) # macro defines DiametralPitch{PerInch}(num), but this is the actual definition
+  DiametralPitch(nTeeth::Int, pd::PitchDiameter) = DiametralPitch( round(convert(PerInch, nTeeth / pd.measure))) # round in teeth per inch; macro defines DiametralPitch{PerInch}(num), but this is the actual definition
+  DiametralPitch(x::PerMeter) = DiametralPitch(convert(PerInch, x)) # diametral pitch is defined per inch, so always store PerInch; convert(PerMeter, dp.measure) to get per meter
   @testitem "DiametralPitch" begin
     using UnitTypes
     dp = DiametralPitch(30, PitchDiameter(Inch(1.250)) )
     @test dp.measure ≈ PerInch(24)
+    @test dp.measure isa PerInch
+
+    @test DiametralPitch(PerInch(24)).measure isa PerInch
+    @test DiametralPitch(24).measure isa PerInch
+    dpm = DiametralPitch(PerMeter(24/0.0254)) # given per meter, stored per inch
+    @test dpm.measure isa PerInch
+    @test dpm.measure ≈ PerInch(24)
+    @test DiametralPitch(10, PitchDiameter(MilliMeter(50.8))).measure isa PerInch
 
     @show dp = DiametralPitch(30, PitchDiameter(Inch(1.23)) )
     @test dp.measure ≈ PerInch(24)

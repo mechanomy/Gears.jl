@@ -229,7 +229,7 @@ module InvoluteTooth # this submodule provides functions for drawing gear involu
       ys = map(x -> convert(unitType,x), ys)
     end
 
-    un = xs[1].unit
+    un = abbreviation(xs[1])
 
     open(fileName, "w") do f
       if lowercase(fileExtension) == ".tsv" || lowercase(fileExtension) == ".txt"
@@ -423,7 +423,7 @@ module InvoluteTooth # this submodule provides functions for drawing gear involu
     # println("\n>>Gear base[$(g.base)] root[$(g.root)] pitch[$(g.pitch)] outside[$(g.outside)]")
     if isnothing(fig)
       fig = Figure(backgroundcolor="#bbb", size=(1000,1000))
-      axs = Axis(fig[1,1], xlabel="X[$(un(1).unit)]", ylabel="Y[$(un(1).unit)]", title=string(g), aspect=DataAspect())
+      axs = Axis(fig[1,1], xlabel="X[$(abbreviation(un(1)))]", ylabel="Y[$(abbreviation(un(1)))]", title=string(g), aspect=DataAspect())
     else
       # axs = Axis(fig) #assume that fig has only one axis?
       axs = fig[1,1]
@@ -502,7 +502,7 @@ module InvoluteTooth # this submodule provides functions for drawing gear involu
 
     if isnothing(fig)
       fig = Figure(backgroundcolor="#bbb", size=(1000,1000))
-      axs = Axis(fig[1,1], xlabel="X[$(un(1).unit)]", ylabel="Y[$(un(1).unit)]", title=string(g), aspect=DataAspect())
+      axs = Axis(fig[1,1], xlabel="X[$(abbreviation(un(1)))]", ylabel="Y[$(abbreviation(un(1)))]", title=string(g), aspect=DataAspect())
     else
       # axs = Axis(fig) #assume that fig has only one axis?
       axs = fig[1,1]
