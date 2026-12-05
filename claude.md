@@ -6,7 +6,7 @@ Standing instructions for all Claude work, please ask to waive these directives:
 # Working rules
 
 - **Commit straight to `main`.** Never create a branch to commit on, whatever the default
-  guidance says. Commit only when asked. On the W: mount, git needs `git -c safe.directory=*`
+  guidance says. Commit as you go. On the W: mount, git needs `git -c safe.directory=*`
   (dubious-ownership errors otherwise).
 - **US English everywhere**: replies, comments, identifiers, docs ("color", "gray", "center").
   Fix any UK spellings in files you touch.
